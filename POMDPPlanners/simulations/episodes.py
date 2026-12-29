@@ -11,6 +11,7 @@ from POMDPPlanners.core.environment import Environment
 from POMDPPlanners.core.policy import Policy, PolicyRunData
 from POMDPPlanners.core.simulation import History, StepData
 from POMDPPlanners.utils.logger import get_logger
+from POMDPPlanners.utils.random_streams import EpisodeRandomStreams
 
 
 def _validate_episode_inputs(
@@ -59,6 +60,7 @@ class EpisodeRunner:
         initial_belief: Belief,
         num_steps: int,
         logger: Optional[Logger] = None,
+        seed: Optional[int] = None,
     ):
         _validate_episode_inputs(environment, policy, initial_belief, num_steps)
 
@@ -78,7 +80,10 @@ class EpisodeRunner:
 
         # Episode state
         self.belief = copy.deepcopy(initial_belief)
+        self._random_streams = EpisodeRandomStreams(seed) if seed is not None else None
+        self._use_environment_stream(0)
         self.state = self._sample_initial_state(initial_belief)
+        self._use_planner_stream(0)
         self.history = []
         self.policy_run_data = []
         self.current_step = 0
@@ -90,6 +95,16 @@ class EpisodeRunner:
         self.average_state_sampling_time = 0.0
         self.average_observation_time = 0.0
         self.average_belief_update_time = 0.0
+
+    def _use_environment_stream(self, step: int) -> None:
+        """Switch to the environment's random stream, if the episode is seeded."""
+        if self._random_streams is not None:
+            self._random_streams.use_environment_stream(step)
+
+    def _use_planner_stream(self, step: int) -> None:
+        """Switch to the planner's random stream, if the episode is seeded."""
+        if self._random_streams is not None:
+            self._random_streams.use_planner_stream(step)
 
     def _assert_consistent_discount(self) -> None:
         """Ensure the world and model share a discount factor when they differ."""
@@ -166,8 +181,11 @@ class EpisodeRunner:
 
     def _execute_single_action(self, action: Any) -> None:
         """Execute one action: compute reward, sample transition, update belief."""
+        stream_step = self.current_step + 1  # 0 is the initial state
+        self._use_environment_stream(stream_step)
         reward, next_state = self._compute_reward_and_next_state(action)
         raw_observation = self._sample_observation(next_state=next_state, action=action)
+        self._use_planner_stream(stream_step)
         # The world emits a raw observation; the planner's model encodes it into the
         # space the belief filter and planner search operate in (identity by default).
         # History keeps the raw observation; only the belief update sees the encoded one.
@@ -324,6 +342,7 @@ def run_episode(
     initial_belief: Belief,
     num_steps: int,
     logger: Optional[Logger],
+    seed: Optional[int] = None,
 ) -> History:
     """Run a single episode without caching and collect detailed performance metrics.
 
@@ -344,6 +363,11 @@ def run_episode(
         initial_belief: Initial belief state for the episode
         num_steps: Maximum number of steps to run
         logger: Logger instance for debugging and information output
+        seed: Seed for the whole episode. When given, the environment draws from
+            its own random stream, so two policies run with the same seed and
+            initial belief get the same initial state and the same environment
+            noise at each step. This reseeds the global generators. When
+            ``None``, the episode uses the generators as it finds them.
 
     Returns:
         History object containing:
@@ -403,5 +427,6 @@ def run_episode(
         initial_belief=initial_belief,
         num_steps=num_steps,
         logger=logger,
+        seed=seed,
     )
     return runner.run()

@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: MIT
 
 import logging
-import random
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
-
-import numpy as np
 
 from POMDPPlanners.core.simulation import History, SimulationTask
 from POMDPPlanners.simulations.episodes import run_episode
@@ -15,6 +12,12 @@ from POMDPPlanners.utils.logger import (
     setup_task_logger_with_buffering,
     flush_buffered_task_logs,
     cleanup_task_logger,
+)
+from POMDPPlanners.utils.random_streams import (
+    RandomState,
+    capture_random_state,
+    restore_random_state,
+    seed_all_generators,
 )
 
 
@@ -460,33 +463,32 @@ class EpisodeSimulationTask(SimulationTask):
             self._cache_key,
         )
 
-    def _setup_random_seed(self) -> Any:
-        """Set random seed and return previous state for restoration.
+    def _setup_random_seed(self) -> RandomState:
+        """Seed every random generator and return the previous state.
 
         Returns:
-            Previous numpy random state for later restoration.
+            Previous random state for later restoration.
         """
         self.logger.debug(
             "[EPISODE_%03d] Setting random seed to %s",
             self.episode_id,
             self.seed,
         )
-        state = np.random.get_state()
-        random.seed(self.seed)
-        np.random.seed(self.seed)
+        state = capture_random_state()
+        seed_all_generators(self.seed)
         return state
 
-    def _restore_random_state(self, state: Any) -> None:
-        """Restore numpy random state.
+    def _restore_random_state(self, state: RandomState) -> None:
+        """Restore the random state.
 
         Args:
-            state: Previously saved numpy random state.
+            state: Previously saved random state.
         """
         self.logger.debug(
             "[EPISODE_%03d] Restoring random state",
             self.episode_id,
         )
-        np.random.set_state(state)
+        restore_random_state(state)
         self.logger.debug(
             "[EPISODE_%03d] Random state restored",
             self.episode_id,
@@ -513,6 +515,7 @@ class EpisodeSimulationTask(SimulationTask):
             initial_belief=self.initial_belief,
             num_steps=self.num_steps,
             logger=self.logger,
+            seed=self.seed,
         )
 
     def _extract_episode_metrics(self, result: History) -> tuple[float, int, bool]:

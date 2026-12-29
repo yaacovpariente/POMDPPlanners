@@ -182,8 +182,9 @@ class POMDPSimulator(BaseSimulator):
             for policy in params.policies:
                 policy_name = policy.name
                 for episode_id in range(params.num_episodes):
+                    # No policy name here: every policy must face the same episodes.
                     seed = int(
-                        hashlib.md5(f"{env_name}_{policy_name}_{episode_id}".encode()).hexdigest(),
+                        hashlib.md5(f"{env_name}_{episode_id}".encode()).hexdigest(),
                         16,
                     ) % (2**32)
                     task = EpisodeSimulationTask(

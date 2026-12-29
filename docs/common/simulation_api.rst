@@ -87,8 +87,8 @@ Each episode is one cached task. Its key is a hash of:
 - the episode index, the step limit and the discount factor,
 - the episode's seed.
 
-The seed comes from the environment name, the policy name and the episode
-index, so the same episode always gets the same seed. Every ``config_id`` is
+The seed comes from the environment name and the episode index, so the same
+episode always gets the same seed, whichever policy runs it. Every ``config_id`` is
 a hash of the object's public attributes, so changing any parameter of the
 environment or the planner gives new keys, and those episodes run again.
 
@@ -96,6 +96,23 @@ The initial belief is part of the key. ``get_initial_belief`` draws random
 particles, so seed NumPy before you build the belief, as in the example
 above. Without that, every run builds a different belief and no episode is
 ever reused.
+
+Planners face the same episodes
+-------------------------------
+
+Episode *i* has the same seed for every policy, so policies that share an
+environment and an initial belief start it from the same state. The
+environment also draws from its own random stream, which restarts at every
+step. How many random numbers a planner uses therefore does not change the
+noise the environment applies.
+
+- Once two policies choose different actions, their states differ. They still
+  share the random numbers behind the noise, not the noise's effect.
+- The reported confidence intervals treat each policy on its own. To gain
+  from the pairing, compute the interval on the per-episode differences.
+- CARLA, Isaac Lab, nuPlan and Racetrack also use randomness inside their
+  simulator, which follows the environment's own ``seed`` argument and not
+  the episode's seed.
 
 How a killed run resumes
 ------------------------
