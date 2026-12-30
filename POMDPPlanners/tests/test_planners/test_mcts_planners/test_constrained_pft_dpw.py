@@ -611,9 +611,8 @@ def test_minimal_cost_clamp_preserves_real_vectors(action_sampler):
         action children with orthogonal cost vectors, and a fake
         ``_simulate_return_with_cost`` to feed a known ``total_c``.
     When: ``_simulate_path_with_cost`` runs at the root.
-    Then: The propagated cost equals one of the two sibling QC vectors
-        verbatim (whichever has the lower Lagrangian score), NOT the
-        elementwise minimum.
+    Then: The propagated cost equals the QC vector of the sibling with the
+        lower Lagrangian score verbatim, NOT the elementwise minimum.
 
     Test type: unit
     """
@@ -643,7 +642,10 @@ def test_minimal_cost_clamp_preserves_real_vectors(action_sampler):
     tree.increment_visit_count(a_ten_zero)
     cpft._set_cost_q(a_zero_ten, np.array([0.0, 10.0]))
     cpft._set_cost_q(a_ten_zero, np.array([10.0, 0.0]))
-    cpft._lambda = np.array([1.0, 1.0])  # equal weights → tied; tie broken by argmin order
+    # The simulated return moves the first sibling's QC to [2.5, 7.5] before the
+    # clamp. Equal weights would tie it with [10, 0], and rounding would pick the
+    # winner, so weight the second cost more: 17.5 against 10.
+    cpft._lambda = np.array([1.0, 2.0])
 
     def _fake_return(*, tree, belief_id, action_id, depth):
         del tree, belief_id, action_id, depth
@@ -655,12 +657,8 @@ def test_minimal_cost_clamp_preserves_real_vectors(action_sampler):
     )
     _, propagated_c = cpft._simulate_path_with_cost(tree=tree, belief_id=root_id, depth=0)
 
-    # Result must equal ONE of the sibling QC vectors verbatim, never the
-    # elementwise min ([0, 0]).
-    assert propagated_c.tolist() in (
-        [0.0, 10.0],
-        [10.0, 0.0],
-    ), f"clamp produced {propagated_c}, expected a real sibling QC"
+    # The cheaper sibling's QC verbatim, never the elementwise min ([2.5, 0]).
+    np.testing.assert_array_equal(propagated_c, np.array([10.0, 0.0]))
 
 
 @pytest.mark.parametrize(

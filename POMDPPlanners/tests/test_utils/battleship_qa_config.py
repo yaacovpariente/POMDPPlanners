@@ -177,10 +177,8 @@ BATTLESHIP_QA_BOARD_IDS = tuple(range(20))
 def battleship_qa_layout_index(board_id: int, num_layouts: int) -> int:
     """Pick the hidden layout for one QA board.
 
-    Deterministic in ``board_id`` alone, and that is the whole point: the
-    simulator seeds each episode from ``md5(env_name, policy_name, episode_id)``,
-    so anything that consults the global RNG hands a different board to each
-    policy and the comparison stops being paired.
+    Deterministic in ``board_id`` alone, so the board does not depend on the
+    episode seed or on anything else that consults the global RNG.
 
     Args:
         board_id: The board identifier, ``0..19`` for the QA set.

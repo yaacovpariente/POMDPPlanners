@@ -3,10 +3,9 @@
 """Tests for the pinned-board world used by the paired Battleship QA pass.
 
 The QA comparison is only paired if both arms start from the *same* hidden
-fleet, and nothing in the simulator enforces that: it seeds each episode from
-``md5(env_name, policy_name, episode_id)``, so a world that draws its start from
-the RNG hands each policy a different board and the comparison silently becomes
-unpaired. These tests pin the three properties the pairing actually rests on --
+fleet. The simulator gives both arms the same episode seed, but that only pairs
+runs made under one environment name; pinning the board holds the start fixed
+whatever the seed. These tests pin the three properties the pairing actually rests on --
 the start is deterministic, it is the layout the board id names, and each board
 gets its own cache identity -- plus the one property that makes the whole thing
 honest: the planner's prior is never narrowed to the pinned board.
@@ -33,9 +32,8 @@ def _world() -> BattleshipFixedBoardWorld:
 def test_initial_state_is_deterministic_under_any_global_seed(world):
     """The pinned start must not move when the episode seed moves.
 
-    This is the property the pairing is built on: the two arms run under
-    different ``md5``-derived seeds, so a start that consults the global RNG
-    would differ between them.
+    This is the property the pairing is built on: a start that consults the
+    global RNG would move with the episode seed.
     """
     draws = []
     for seed in (0, 1, 7, 2**31 - 1):
