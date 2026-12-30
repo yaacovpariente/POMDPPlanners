@@ -1,0 +1,32 @@
+name: No results files
+
+# Refuse a pull request that adds or edits a file under results/, which holds
+# run output. The no-results-files hook in .pre-commit-config.yaml catches this
+# on a developer's machine, but only if the hooks are installed and not skipped
+# with --no-verify. Deleting a file there passes.
+on:
+  pull_request:
+    branches: [ "master", "develop" ]
+
+permissions:
+  contents: read
+
+jobs:
+  no-results-files:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Check the files the pull request changes
+      env:
+        BASE: ${{ github.event.pull_request.base.sha }}
+        HEAD: ${{ github.event.pull_request.head.sha }}
+      run: |
+        files=$(git diff --name-only --no-renames --diff-filter=d "$BASE...$HEAD" -- results/)
+        [ -z "$files" ] || {
+          echo "results/ holds run output and is never committed. Remove from this pull request:"
+          echo "$files"
+          exit 1
+        }

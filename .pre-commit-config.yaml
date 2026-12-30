@@ -22,6 +22,14 @@ repos:
         stages: [commit-msg]
         always_run: true
 
+      # Run output reached master once (results/physical_zones). Deleting files
+      # there passes. .github/workflows/no-results-files.yml repeats this check.
+      - id: no-results-files
+        name: no run output in the commit
+        entry: results/ holds run output and is never committed. Unstage it with git restore --staged <path>
+        language: fail
+        files: ^results/
+
       - id: pylint
         name: pylint
         entry: .venv/bin/python -m pylint
