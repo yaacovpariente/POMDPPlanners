@@ -101,11 +101,15 @@ Planners face the same episodes
 -------------------------------
 
 Episode *i* has the same seed for every policy, so policies that share an
-environment and an initial belief start it from the same state. The
+environment and an initial belief normally start it from the same state. The
 environment also draws from its own random stream, which restarts at every
 step. How many random numbers a planner uses therefore does not change the
 noise the environment applies.
 
+- The start state comes from the initial belief when the policy plans on the
+  environment object itself, and from the environment's
+  ``initial_state_dist()`` when it plans on a separate model. Two policies
+  that differ in this can start from different states.
 - Once two policies choose different actions, their states differ. They still
   share the random numbers behind the noise, not the noise's effect.
 - The reported confidence intervals treat each policy on its own. To gain

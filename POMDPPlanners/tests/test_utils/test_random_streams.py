@@ -103,3 +103,23 @@ def test_captured_state_is_restored():
     seed_all_generators(99)
     restore_random_state(state)
     assert (random.random(), np.random.random(), float(torch.rand(1))) == expected
+
+
+def test_cuda_state_is_restored_when_cuda_is_in_use(monkeypatch):
+    """An episode must not reset the CUDA noise of the code that called it."""
+    cuda_states = [torch.tensor([1], dtype=torch.uint8), torch.tensor([2], dtype=torch.uint8)]
+    restored = []
+    monkeypatch.setattr(torch.cuda, "is_initialized", lambda: True)
+    monkeypatch.setattr(torch.cuda, "get_rng_state_all", lambda: cuda_states)
+    monkeypatch.setattr(torch.cuda, "set_rng_state_all", restored.extend)
+    restore_random_state(capture_random_state())
+    assert restored == cuda_states
+
+
+def test_capturing_state_does_not_initialise_cuda(monkeypatch):
+    def _fail():
+        raise AssertionError("reading the CUDA state would initialise the device")
+
+    monkeypatch.setattr(torch.cuda, "is_initialized", lambda: False)
+    monkeypatch.setattr(torch.cuda, "get_rng_state_all", _fail)
+    restore_random_state(capture_random_state())

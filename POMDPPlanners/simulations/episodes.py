@@ -366,8 +366,11 @@ def run_episode(
         seed: Seed for the whole episode. When given, the environment draws from
             its own random stream, so two policies run with the same seed and
             initial belief get the same initial state and the same environment
-            noise at each step. This reseeds the global generators. When
-            ``None``, the episode uses the generators as it finds them.
+            noise at each step. The initial state can differ if only one of
+            them plans on a separate model, because it is then drawn from the
+            environment and not from the belief. This reseeds the global
+            generators. When ``None``, the episode uses the generators as it
+            finds them.
 
     Returns:
         History object containing:

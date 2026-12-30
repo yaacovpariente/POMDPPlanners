@@ -51,21 +51,25 @@ class RandomState:
     python_state: Any
     numpy_state: Any
     torch_cpu_state: torch.Tensor
+    torch_cuda_states: Tuple[torch.Tensor, ...]
 
 
 def capture_random_state() -> RandomState:
-    """Save the Python, NumPy and torch CPU generator states.
+    """Save the Python, NumPy and torch generator states.
 
-    CUDA and native generators are left out: reading a CUDA state would
-    initialise the device, and the native modules expose no way to read theirs.
+    CUDA states are saved only if this process already uses CUDA, because
+    reading them would otherwise initialise the device. Native generators are
+    left out: their modules expose no way to read the state.
 
     Returns:
         The saved states, for :func:`restore_random_state`.
     """
+    cuda_states = torch.cuda.get_rng_state_all() if torch.cuda.is_initialized() else []
     return RandomState(
         python_state=random.getstate(),
         numpy_state=np.random.get_state(),
         torch_cpu_state=torch.get_rng_state(),
+        torch_cuda_states=tuple(cuda_states),
     )
 
 
@@ -78,6 +82,8 @@ def restore_random_state(state: RandomState) -> None:
     random.setstate(state.python_state)
     np.random.set_state(state.numpy_state)
     torch.set_rng_state(state.torch_cpu_state)
+    if state.torch_cuda_states:
+        torch.cuda.set_rng_state_all(state.torch_cuda_states)
 
 
 def seed_all_generators(*entropy: int) -> None:
